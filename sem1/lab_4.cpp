@@ -1,176 +1,301 @@
-#define LAB_3_NO_MAIN
-#include "lab_3.cpp"
-#undef LAB_3_NO_MAIN
-
 #include <algorithm>
+#include <cassert>
+#include <initializer_list>
+#include <iostream>
 #include <iterator>
+#include <utility>
+
+class Vector {
+private:
+    int* elements = nullptr;
+    size_t length = 0;
+    size_t capacity = 0;
+
+public:
+    Vector() = default;
+
+    // Создаю вектор из списка чисел.
+    Vector(std::initializer_list<int> values) {
+        for (int value : values) {
+            push_back(value);
+        }
+    }
+
+    // Копирую элементы другого вектора.
+    Vector(const Vector& other) {
+        for (size_t index = 0; index < other.length; ++index) {
+            push_back(other.elements[index]);
+        }
+    }
+
+    Vector(Vector&& other) noexcept {
+        swap(other);
+    }
+
+    ~Vector() {
+        delete[] elements;
+    }
+
+    Vector& operator=(Vector other) noexcept {
+        swap(other);
+        return *this;
+    }
+
+    // Добавляю элемент в конец.
+    void push_back(int value) {
+        if (length == capacity) {
+            size_t new_capacity = capacity == 0 ? 1 : capacity * 2;
+            int* replacement = new int[new_capacity];
+            for (size_t index = 0; index < length; ++index) {
+                replacement[index] = elements[index];
+            }
+            delete[] elements;
+            elements = replacement;
+            capacity = new_capacity;
+        }
+        elements[length++] = value;
+    }
+
+    void pop_back() {
+        if (length > 0) {
+            --length;
+        }
+    }
+
+    void clear() {
+        length = 0;
+    }
+
+    size_t size() const {
+        return length;
+    }
+
+    bool empty() const {
+        return length == 0;
+    }
+
+    int& operator[](size_t index) {
+        return elements[index];
+    }
+
+    const int& operator[](size_t index) const {
+        return elements[index];
+    }
+
+    int& back() {
+        return elements[length - 1];
+    }
+
+    int* data() {
+        return elements;
+    }
+
+    void swap(Vector& other) noexcept {
+        std::swap(elements, other.elements);
+        std::swap(length, other.length);
+        std::swap(capacity, other.capacity);
+    }
+
+    // Сравниваю элементы по порядку.
+    bool operator==(const Vector& other) const {
+        if (length != other.length) {
+            return false;
+        }
+        for (size_t index = 0; index < length; ++index) {
+            if (elements[index] != other.elements[index]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool operator!=(const Vector& other) const {
+        return !(*this == other);
+    }
+};
 
 namespace lab4 {
 
 class iterator {
+private:
+    int* ptr = nullptr;
+
 public:
-    // "паспорт" итератора - эти имена ищут стандартные алгоритмы (std::equal)
-    // и std::reverse_iterator, чтобы понять, что умеет итератор
-    using iterator_category = std::bidirectional_iterator_tag; // умеет ходить вперёд и назад
-    using value_type = int;                                     // на что указывает
-    using difference_type = std::ptrdiff_t;                     // тип расстояния между итераторами
-    using pointer = int*;                                       // что возвращает ->
-    using reference = int&;                                     // что возвращает *
+    using iterator_category = std::bidirectional_iterator_tag;
+    using value_type = int;
+    using difference_type = std::ptrdiff_t;
+    using pointer = int*;
+    using reference = int&;
 
-    // деструктор - память не наша, освобождать нечего
-    ~iterator() {
+    iterator() = default;
+    explicit iterator(int* value) : ptr(value) {}
+
+    // Получаю элемент, на который указывает итератор.
+    int& operator*() const {
+        return *ptr;
     }
 
-    // конструктор по умолчанию - итератор никуда не указывает
-    iterator() {
-        ptr = nullptr;
+    int* operator->() const {
+        return ptr;
     }
 
-    // конструктор копирования - указываем туда же, куда и другой итератор
-    iterator(const iterator& other) {
-        ptr = other.ptr;
-    }
-
-    // конструктор из указателя
-    iterator(int* p) {
-        ptr = p;
-    }
-
-    // присваивание: it1 = it2
-    iterator& operator=(const iterator& other) {
-        ptr = other.ptr;
-        return *this;
-    }
-
-    // префиксный ++it: сдвигаемся на следующий элемент и возвращаем себя
     iterator& operator++() {
         ++ptr;
         return *this;
     }
 
-    // постфиксный it++: сдвигаемся, но возвращаем копию "как было до сдвига"
-    // (int в скобках ничего не значит - так компилятор отличает it++ от ++it)
     iterator operator++(int) {
         iterator old(*this);
-        ++ptr;
+        ++*this;
         return old;
     }
 
-    // префиксный --it: сдвигаемся на предыдущий элемент
     iterator& operator--() {
         --ptr;
         return *this;
     }
 
-    // постфиксный it--
     iterator operator--(int) {
         iterator old(*this);
-        --ptr;
+        --*this;
         return old;
     }
 
-    // *it - сам элемент (ссылка, поэтому можно и менять: *it = 5)
-    int& operator*() const {
-        return *ptr;
-    }
-
-    // it-> - указатель на элемент
-    int* operator->() const {
-        return ptr;
-    }
-
-    // итераторы равны, если указывают на одно и то же место
-    friend bool operator==(const iterator& a, const iterator& b) {
+    friend bool operator==(iterator a, iterator b) {
         return a.ptr == b.ptr;
     }
 
-    friend bool operator!=(const iterator& a, const iterator& b) {
+    friend bool operator!=(iterator a, iterator b) {
         return !(a == b);
     }
-
-private:
-    int* ptr; // на какой элемент сейчас указываем
 };
 
-class PriorityQueue : public lab3::PriorityQueue {
-public:
-    using lab3::PriorityQueue::PriorityQueue;
-    using reverse_iterator = std::reverse_iterator<iterator>;
+using reverse_iterator = std::reverse_iterator<iterator>;
 
-    // конструктор из пары итераторов [first, last): кладём все элементы между ними
+class PriorityQueue : public Vector {
+private:
+    void sift_up(size_t index) {
+        while (index > 0) {
+            size_t parent = (index - 1) / 2;
+            if ((*this)[parent] <= (*this)[index]) {
+                break;
+            }
+            std::swap((*this)[parent], (*this)[index]);
+            index = parent;
+        }
+    }
+
+    void sift_down(size_t index) {
+        while (true) {
+            size_t left = 2 * index + 1;
+            size_t right = 2 * index + 2;
+            size_t smallest = index;
+            if (left < size() && (*this)[left] < (*this)[smallest]) {
+                smallest = left;
+            }
+            if (right < size() && (*this)[right] < (*this)[smallest]) {
+                smallest = right;
+            }
+            if (smallest == index) {
+                break;
+            }
+            std::swap((*this)[index], (*this)[smallest]);
+            index = smallest;
+        }
+    }
+
+public:
+    using reverse_iterator = lab4::reverse_iterator;
+
+    PriorityQueue() = default;
+
+    explicit PriorityQueue(Vector values) : Vector(std::move(values)) {
+        for (size_t index = size() / 2; index > 0; --index) {
+            sift_down(index - 1);
+        }
+    }
+
     PriorityQueue(iterator first, iterator last) {
         assign(first, last);
     }
 
-    // то же самое для обратных итераторов: PriorityQueue d(c.rbegin(), c.rend());
     PriorityQueue(reverse_iterator first, reverse_iterator last) {
         assign(first, last);
     }
 
-    // итератор на первый элемент массива кучи
+    void push(int value) {
+        push_back(value);
+        sift_up(size() - 1);
+    }
+
+    int top() const {
+        return empty() ? 0 : (*this)[0];
+    }
+
+    void pop() {
+        if (empty()) {
+            return;
+        }
+        (*this)[0] = back();
+        pop_back();
+        if (!empty()) {
+            sift_down(0);
+        }
+    }
+
     iterator begin() {
-        return iterator(data.data());
+        return iterator(data());
     }
 
-    // итератор на место ПОСЛЕ последнего элемента (сам элемент там не лежит)
     iterator end() {
-        return empty() ? begin() : iterator(data.data() + data.size());
+        return iterator(data() + size());
     }
 
-    // обратный итератор на последний элемент
-    // (внутри хранит end(), а при * берёт элемент перед ним)
     reverse_iterator rbegin() {
         return reverse_iterator(end());
     }
 
-    // обратный итератор на место ПЕРЕД первым элементом
     reverse_iterator rend() {
         return reverse_iterator(begin());
     }
 
-    // заменяет содержимое очереди элементами из [first, last).
-    // Сначала копируем числа во временный вектор: итераторы могут указывать
-    // на эту же очередь (q.assign(q.begin(), q.end())), а clear() их бы испортил.
-    void assign(iterator first, iterator last) {
+    // Заполняю очередь элементами из диапазона.
+    template <class Iterator>
+    void assign(Iterator first, Iterator last) {
         Vector values;
-        for (iterator it = first; it != last; ++it) {
-            values.push_back(*it);
+        for (; first != last; ++first) {
+            values.push_back(*first);
         }
-        lab3::PriorityQueue replacement(std::move(values));
-        lab3::PriorityQueue::swap(replacement);
-    }
-
-    // то же самое для обратных итераторов
-    void assign(reverse_iterator first, reverse_iterator last) {
-        Vector values;
-        for (reverse_iterator it = first; it != last; ++it) {
-            values.push_back(*it);
+        Vector::operator=(std::move(values));
+        for (size_t index = size() / 2; index > 0; --index) {
+            sift_down(index - 1);
         }
-        lab3::PriorityQueue replacement(std::move(values));
-        lab3::PriorityQueue::swap(replacement);
     }
 };
 
 }
 
-#ifndef LAB_4_NO_MAIN
-using PriorityQueue = lab4::PriorityQueue;
-
 int main() {
     Vector values{19, 47, 74, 91};
+    lab4::PriorityQueue a(values);
+    for (auto it = a.begin(); it != a.end(); ++it) {
+        std::cout << *it << " ";
+    }
 
-    PriorityQueue a(values);
-    for (auto it = a.begin(); it != a.end(); ++it) std::cout << *it << " ";
+    lab4::PriorityQueue b(a.begin(), a.end());
+    assert(a == b);
+    for (int value : b) {
+        std::cout << value << " ";
+    }
 
-    PriorityQueue b(a.begin(), a.end());
-    assert(PriorityQueue::is_equal(a, b));
-    for (auto &&it : b) std::cout << it << " ";
-
-    PriorityQueue c(b.begin(), b.end());
+    lab4::PriorityQueue c(b.begin(), b.end());
     assert(std::equal(c.begin(), c.end(), b.begin()));
-    for (auto it = c.rbegin(); it != c.rend(); ++it) std::cout << *it << " ";
+    for (auto it = c.rbegin(); it != c.rend(); ++it) {
+        std::cout << *it << " ";
+    }
 
-    PriorityQueue d(c.rbegin(), c.rend());
-    for (auto &&it : d) std::cout << it << " ";
+    lab4::PriorityQueue d(c.rbegin(), c.rend());
+    for (int value : d) {
+        std::cout << value << " ";
+    }
 }
-#endif
